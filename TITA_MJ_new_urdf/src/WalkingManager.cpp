@@ -7,7 +7,7 @@ bool WalkingManager::init(const labrob::RobotState& initial_robot_state,
                      std::map<std::string, double> &armatures) {
     
     // Read URDF from file:
-    std::string robot_description_filename = "../tita_description/tita.urdf";
+    std::string robot_description_filename = "../tita_description/titaV2.urdf";
 
     // Build Pinocchio model and data from URDF:
     pinocchio::Model full_robot_model;
@@ -32,8 +32,43 @@ bool WalkingManager::init(const labrob::RobotState& initial_robot_state,
     );
     robot_data_ = pinocchio::Data(robot_model_);
     
-    right_leg4_idx_ = robot_model_.getFrameId("right_leg_4");
-    left_leg4_idx_ = robot_model_.getFrameId("left_leg_4");
+    right_leg4_idx_ = robot_model_.getFrameId("right_wheel");
+    left_leg4_idx_ = robot_model_.getFrameId("left_wheel");
+
+
+    std::cout << "robot_model_ " << robot_model_.nq << std::endl;
+
+
+
+
+
+    std::cout << "===== Q STRUCTURE =====" << std::endl;
+
+int q_index = 0;
+
+for (pinocchio::JointIndex j = 0; j < robot_model_.njoints; ++j) {
+    const auto& name = robot_model_.names[j];
+    const auto& joint = robot_model_.joints[j];
+
+    int nq_j = joint.nq();
+
+    std::cout << "Joint " << j
+              << " | " << name
+              << " | nq = " << nq_j
+              << " | q index range: [" << q_index
+              << ", " << q_index + nq_j - 1 << "]"
+              << std::endl;
+
+    q_index += nq_j;
+}
+
+std::cout << "Total nq computed = " << q_index << std::endl;
+std::cout << "robot_model_.nq = " << robot_model_.nq << std::endl;
+
+
+
+
+
 
     int njnt = robot_model_.nv - 6;
 
@@ -75,8 +110,8 @@ bool WalkingManager::init(const labrob::RobotState& initial_robot_state,
 
 
     // Init WBC:
-    auto params = WholeBodyControllerParams::getRobustParams();
-    // auto params = WholeBodyControllerParams::getDefaultParams();
+    // auto params = WholeBodyControllerParams::getRobustParams();
+    auto params = WholeBodyControllerParams::getDefaultParams();
 
     whole_body_controller_ptr_ = std::make_shared<labrob::WholeBodyController>(
         params,
@@ -185,17 +220,17 @@ void WalkingManager::update(
 
 
     // 3-obstacle
-    if (std::fabs(t_msec_ - 1230.0) < 0.5){
-        walkingPlanner_.jumpRoutine(t_msec_, 0.15);
-    }
+    // if (std::fabs(t_msec_ - 1230.0) < 0.5){
+    //     walkingPlanner_.jumpRoutine(t_msec_, 0.15);
+    // }
 
-    if (std::fabs(t_msec_ - 2320.0) < 0.5){
-        walkingPlanner_.jumpRoutine(t_msec_, 0.25);
-    }
+    // if (std::fabs(t_msec_ - 2320.0) < 0.5){
+    //     walkingPlanner_.jumpRoutine(t_msec_, 0.25);
+    // }
 
-    if (std::fabs(t_msec_ - 3800.0) < 0.5){
-        walkingPlanner_.jumpRoutine(t_msec_, 0.30);
-    }
+    // if (std::fabs(t_msec_ - 3800.0) < 0.5){
+    //     walkingPlanner_.jumpRoutine(t_msec_, 0.30);
+    // }
     // --------------------------------------------------------
 
     
@@ -307,11 +342,18 @@ void WalkingManager::update(
 
 
     auto start_time_wbc = std::chrono::system_clock::now();
-    whole_body_controller_ptr_->compute_inverse_dynamics(robot_state, des_configuration_, joint_torque, joint_acceleration);
+    // whole_body_controller_ptr_->compute_inverse_dynamics(robot_state, des_configuration_, joint_torque, joint_acceleration);
 
     auto end_time_wbc = std::chrono::system_clock::now();
     auto time_wbc = std::chrono::duration_cast<std::chrono::microseconds>(end_time_wbc - start_time_wbc).count();
     // std::cout << "WBC took " << time_wbc << " us" << std::endl;
+
+
+
+    // std::cout << q.transpose() << std::endl;
+    // std::cout << qdot.transpose() << std::endl;
+
+
 
     // for reducing chattering
     int idx = 0;

@@ -1,0 +1,369 @@
+<mujoco model="titaV2">
+
+  <!-- ======================================================= -->
+  <!--  COMPILER & OPTIONS                                      -->
+  <!-- ======================================================= -->
+  <compiler angle="radian" meshdir="meshes_titaV2"/>
+
+  <option gravity="0 0 -9.81"
+          integrator="RK4"
+          timestep="0.002"
+          cone="elliptic"
+          impratio="10"/>
+
+  <!-- ======================================================= -->
+  <!--  DEFAULTS                                                -->
+  <!-- ======================================================= -->
+  <default>
+    <default class="robot">
+
+      <joint armature="0.0005" damping="0.0" frictionloss="0.0"/>
+
+      <!-- Hip abduction (leg_1 equivalent) -->
+      <default class="hip_abduction">
+        <joint range="-1.57 1.57" axis="0 0 1"/>
+        <motor forcerange="-120 120" gear="1"/>
+      </default>
+
+      <!-- Hip flexion (leg_2 equivalent) -->
+      <default class="hip_flexion">
+        <joint range="-1.57 1.57" axis="0 0 1"/>
+        <motor forcerange="-120 120" gear="1"/>
+      </default>
+
+      <!-- Knee (leg_3 equivalent) -->
+      <default class="knee">
+        <joint range="-2.0 1.0" axis="0 0 1"/>
+        <motor forcerange="-120 120" gear="1"/>
+      </default>
+
+      <!-- Ankle / wheel (leg_4 equivalent — continuous) -->
+      <default class="ankle">
+        <joint range="-1e6 1e6" axis="0 0 1"/>
+        <motor forcerange="-120 120" gear="1"/>
+      </default>
+
+      <!-- Visual geoms: no collision, group 2 -->
+      <default class="visual">
+        <geom contype="0" conaffinity="0" group="2" material="default_material"/>
+      </default>
+
+      <!-- Collision geoms -->
+      <default class="collision">
+        <geom condim="3"
+              contype="1"
+              conaffinity="1"
+              priority="1"
+              group="1"
+              material="collision_material"
+              solref="0.005 1"
+              solimp="0.99 0.999 1e-5"
+              friction="1.0 0.01 0.01"/>
+      </default>
+
+      <!-- Wheel collision (higher friction) -->
+      <default class="wheel_collision">
+        <geom condim="3"
+              contype="1"
+              conaffinity="1"
+              priority="2"
+              group="1"
+              material="collision_material"
+              solref="0.005 1"
+              solimp="0.99 0.999 1e-5"
+              friction="1.5 0.02 0.02"/>
+      </default>
+
+    </default>
+  </default>
+
+  <!-- ======================================================= -->
+  <!--  VISUAL                                                  -->
+  <!-- ======================================================= -->
+  <visual>
+    <headlight diffuse="0.6 0.6 0.6" ambient="0.1 0.1 0.1" specular="0.9 0.9 0.9"/>
+    <rgba haze="0.15 0.25 0.35 1"/>
+    <global azimuth="-140" elevation="-20"/>
+  </visual>
+
+  <!-- ======================================================= -->
+  <!--  ASSETS                                                  -->
+  <!-- ======================================================= -->
+  <asset>
+    <!-- Ground texture -->
+    <texture type="2d" name="groundplane" builtin="checker" mark="edge"
+             rgb1="0.2 0.3 0.4" rgb2="0.1 0.2 0.3" markrgb="0.8 0.8 0.8"
+             width="300" height="300"/>
+    <material name="groundplane" texture="groundplane"
+              texuniform="true" texrepeat="5 5" reflectance="0.0"/>
+
+    <!-- Robot materials -->
+    <material name="black"             rgba="0.196 0.196 0.196 1.0"/>
+    <material name="silver"            rgba="0.914 0.914 0.847 1.0"/>
+    <material name="orange"            rgba="1.0 0.424 0.039 1.0"/>
+    <material name="red"               rgba="0.8 0.0 0.0 1.0"/>
+    <material name="default_material"  rgba="0.7 0.7 0.7 1.0"/>
+    <material name="collision_material" rgba="1.0 0.28 0.1 0.4"/>
+
+    <!-- Meshes -->
+    <mesh name="pelvis"      file="pelvis.STL"/>
+    <mesh name="left_hip"    file="left_hip.STL"/>
+    <mesh name="left_thigh"  file="left_thigh.STL"/>
+    <mesh name="left_calf"   file="left_calf.STL"/>
+    <mesh name="left_wheel"  file="left_wheel.STL"/>
+    <mesh name="right_hip"   file="right_hip.STL"/>
+    <mesh name="right_thigh" file="right_thigh.STL"/>
+    <mesh name="right_calf"  file="right_calf.STL"/>
+    <mesh name="right_wheel" file="right_wheel.STL"/>
+  </asset>
+
+  <!-- ======================================================= -->
+  <!--  WORLD BODY                                              -->
+  <!-- ======================================================= -->
+  <worldbody>
+
+    <light pos="1 0 3.5" dir="0 0 -1" directional="true"/>
+    <geom name="floor" pos="0 0 0" size="0 0 1" type="plane"
+          condim="3" friction="1.0 0.0 0.0" priority="1" material="groundplane"/>
+
+    <!-- World-frame debug markers -->
+    <site name="marker_x" pos="0.1 0 0"   size="0.015" rgba="1 0 0 1"/>
+    <site name="marker_y" pos="0 0.1 0"   size="0.015" rgba="0 1 0 1"/>
+    <site name="marker_z" pos="0 0 0.1"   size="0.015" rgba="0 0 1 1"/>
+
+    <!-- ===================================================== -->
+    <!--  PELVIS (root body)                                    -->
+    <!-- ===================================================== -->
+    <body name="pelvis" pos="0 0 0.45" quat="1 0 0 0" childclass="robot">
+
+      <freejoint name="floating_base"/>
+
+      <inertial pos="-0.002847 -0.00037169 0.01809"
+                mass="11.637"
+                diaginertia="0.047811 0.031456 0.057429"/>
+
+      <!-- Visual mesh -->
+      <geom name="pelvis_visual" type="mesh" mesh="pelvis" class="visual" material="black"/>
+
+      <!-- Collision approximation for pelvis box -->
+      <geom name="pelvis_collision" type="box"
+            pos="0.0 0.0 0.02" size="0.12 0.09 0.055" class="collision"/>
+
+      <!-- Sensors sites -->
+      <site name="imu_site"      pos="0 0 0"          quat="1 0 0 0" size="0.01"/>
+      <site name="pelvis_com"    pos="-0.002847 -0.00037169 0.01809" size="0.01" rgba="1 1 0 1"/>
+
+      <!-- Cameras -->
+      <camera name="track_back"  mode="track" fovy="90"
+              pos="-0.8 0 0.4" quat="0.9238795 0 0.3826834 0"/>
+      <camera name="track_side"  mode="track" fovy="90"
+              pos="0 -1.2 0.5" quat="0.7071068 -0.7071068 0 0"/>
+      <camera name="front_cam"   mode="track" fovy="90"
+              pos="0.23416 0.075 0.04036"
+              quat="0.5 0.5 0.5 0.5"/>
+
+      <!-- Sensor bodies (massless) -->
+      <body name="tof"          pos="0.24052 -0.0019  0.064455" euler="2.199 0 1.5708"/>
+      <body name="left_camera"  pos="0.23416  0.075   0.04036"  euler="1.5708 0 1.5708"/>
+      <body name="right_camera" pos="0.23416 -0.075   0.04036"  euler="1.5708 0 1.5708"/>
+      <body name="ch201"        pos="0.23782  0       0.018636" euler="1.1693 0 1.5708"/>
+      <body name="imu_link"     pos="0 0 0" quat="1 0 0 0">
+        <inertial pos="0 0 0" mass="0.001" diaginertia="1e-6 1e-6 1e-6"/>
+        <geom type="box" size="0.005 0.005 0.005" class="visual" material="red"/>
+      </body>
+
+      <!-- ================================================== -->
+      <!--  LEFT LEG                                           -->
+      <!-- ================================================== -->
+      <body name="left_hip" pos="0 0.0895 0" euler="0 1.5708 0">
+        <joint name="left_hip_abduction_joint" class="hip_abduction"/>
+
+        <inertial pos="-4.4311e-05 -0.014041 0.0027491"
+                  mass="1.9732"
+                  diaginertia="0.002746 0.0040655 0.0021042"/>
+
+        <geom name="left_hip_visual"    type="mesh" mesh="left_hip" class="visual" material="black"/>
+        <geom name="left_hip_collision" type="capsule" pos="0 -0.07 0"
+              size="0.035 0.05" class="collision"/>
+
+        <body name="left_thigh" pos="0 0.1826 0" euler="-1.5708 0 0">
+          <joint name="left_hip_flexion_joint" class="hip_flexion"/>
+
+          <inertial pos="0.019003 0.00092368 -0.091109"
+                    mass="2.365"
+                    diaginertia="0.0024777 0.0052687 0.0067964"/>
+
+          <geom name="left_thigh_visual"    type="mesh" mesh="left_thigh" class="visual" material="black"/>
+          <geom name="left_thigh_collision" type="capsule"
+                pos="0.1 0 -0.045" size="0.03 0.09" class="collision"/>
+
+          <body name="left_calf" pos="0.2 0 0">
+            <joint name="left_knee_joint" class="knee"/>
+
+            <inertial pos="0.12103 0.0090757 -0.050402"
+                      mass="0.6116"
+                      diaginertia="0.00026451 0.0021601 0.0023188"/>
+
+            <geom name="left_calf_visual"    type="mesh" mesh="left_calf" class="visual" material="black"/>
+            <geom name="left_calf_collision" type="capsule"
+                  pos="0.1 0.009 -0.025" size="0.022 0.09" class="collision"/>
+
+            <body name="left_wheel" pos="0.2 0 0">
+              <joint name="left_ankle_joint" class="ankle"/>
+
+              <inertial pos="-1.5738e-05 0.00020568 -0.0017928"
+                        mass="1.5376"
+                        diaginertia="0.0031616 0.0031569 0.0061689"/>
+
+              <geom name="left_wheel_visual"    type="mesh" mesh="left_wheel" class="visual" material="black"/>
+              <geom name="left_wheel_collision" type="cylinder"
+                    pos="0 0 0" size="0.0925 0.017" class="wheel_collision"/>
+
+              <site name="left_contact_site" pos="0 0 -0.0925" size="0.01" rgba="0 1 1 1"/>
+            </body>
+
+          </body>
+        </body>
+      </body>
+
+      <!-- ================================================== -->
+      <!--  RIGHT LEG                                          -->
+      <!-- ================================================== -->
+      <body name="right_hip" pos="0 -0.0895 0" euler="0 1.5708 0">
+        <joint name="right_hip_abduction_joint" class="hip_abduction"/>
+
+        <inertial pos="4.4311e-05 0.014041 0.0027491"
+                  mass="1.9732"
+                  diaginertia="0.002746 0.0040655 0.0021042"/>
+
+        <geom name="right_hip_visual"    type="mesh" mesh="right_hip" class="visual" material="black"/>
+        <geom name="right_hip_collision" type="capsule" pos="0 0.07 0"
+              size="0.035 0.05" class="collision"/>
+
+        <body name="right_thigh" pos="0 -0.1826 0" euler="-1.5708 0 0">
+          <joint name="right_hip_flexion_joint" class="hip_flexion"/>
+
+          <inertial pos="0.018988 0.00090795 0.091109"
+                    mass="2.365"
+                    diaginertia="0.0024783 0.0052682 0.0067965"/>
+
+          <geom name="right_thigh_visual"    type="mesh" mesh="right_thigh" class="visual" material="black"/>
+          <geom name="right_thigh_collision" type="capsule"
+                pos="0.1 0 0.045" size="0.03 0.09" class="collision"/>
+
+          <body name="right_calf" pos="0.2 0 0">
+            <joint name="right_knee_joint" class="knee"/>
+
+            <inertial pos="0.12103 0.0091003 0.05039"
+                      mass="0.6116"
+                      diaginertia="0.00026444 0.0021602 0.0023188"/>
+
+            <geom name="right_calf_visual"    type="mesh" mesh="right_calf" class="visual" material="black"/>
+            <geom name="right_calf_collision" type="capsule"
+                  pos="0.1 0.009 0.025" size="0.022 0.09" class="collision"/>
+
+            <body name="right_wheel" pos="0.2 0 0">
+              <joint name="right_ankle_joint" class="ankle"/>
+
+              <inertial pos="-1.4534e-07 4.1544e-05 0.0018445"
+                        mass="1.5377"
+                        diaginertia="0.003086 0.003086 0.0059413"/>
+
+              <geom name="right_wheel_visual"    type="mesh" mesh="right_wheel" class="visual" material="black"/>
+              <geom name="right_wheel_collision" type="cylinder"
+                    pos="0 0 0" size="0.0925 0.017" class="wheel_collision"/>
+
+              <site name="right_contact_site" pos="0 0 0.0925" size="0.01" rgba="0 1 1 1"/>
+            </body>
+
+          </body>
+        </body>
+      </body>
+
+      <!-- Body-frame site for sensor readings -->
+      <site name="pelvis_site" pos="0 0 0" quat="1 0 0 0"/>
+
+    </body>
+
+  </worldbody>
+
+  <!-- ======================================================= -->
+  <!--  ACTUATORS                                               -->
+  <!-- ======================================================= -->
+  <actuator>
+    <motor name="left_hip_abduction_ctrl"  joint="left_hip_abduction_joint"  class="hip_abduction"/>
+    <motor name="left_hip_flexion_ctrl"    joint="left_hip_flexion_joint"    class="hip_flexion"/>
+    <motor name="left_knee_ctrl"           joint="left_knee_joint"           class="knee"/>
+    <motor name="left_ankle_ctrl"          joint="left_ankle_joint"          class="ankle"/>
+    <motor name="right_hip_abduction_ctrl" joint="right_hip_abduction_joint" class="hip_abduction"/>
+    <motor name="right_hip_flexion_ctrl"   joint="right_hip_flexion_joint"   class="hip_flexion"/>
+    <motor name="right_knee_ctrl"          joint="right_knee_joint"          class="knee"/>
+    <motor name="right_ankle_ctrl"         joint="right_ankle_joint"         class="ankle"/>
+  </actuator>
+
+  <!-- ======================================================= -->
+  <!--  CONTACT EXCLUSIONS                                      -->
+  <!-- ======================================================= -->
+  <contact>
+    <!-- Pelvis vs adjacent hip bodies -->
+    <exclude body1="pelvis"     body2="left_hip"/>
+    <exclude body1="pelvis"     body2="right_hip"/>
+    <!-- Thigh vs calf -->
+    <exclude body1="left_thigh"  body2="left_calf"/>
+    <exclude body1="right_thigh" body2="right_calf"/>
+    <!-- Calf vs wheel -->
+    <exclude body1="left_calf"   body2="left_wheel"/>
+    <exclude body1="right_calf"  body2="right_wheel"/>
+    <!-- IMU is inside pelvis -->
+    <exclude body1="pelvis" body2="imu_link"/>
+  </contact>
+
+  <!-- ======================================================= -->
+  <!--  SENSORS                                                 -->
+  <!-- ======================================================= -->
+  <sensor>
+    <!-- IMU-style: base pose, velocity, acceleration -->
+    <framepos       name="pelvis_pos"     objtype="site" objname="pelvis_site"/>
+    <framequat      name="pelvis_quat"    objtype="site" objname="pelvis_site"/>
+    <framelinvel    name="pelvis_linvel"  objtype="site" objname="pelvis_site"/>
+    <frameangvel    name="pelvis_angvel"  objtype="site" objname="pelvis_site"/>
+    <velocimeter    name="pelvis_vel"     site="pelvis_site"/>
+    <accelerometer  name="pelvis_accel"   site="imu_site"/>
+    <gyro           name="pelvis_gyro"    site="imu_site"/>
+
+    <!-- Joint position sensors -->
+    <jointpos name="left_hip_abduction_pos"  joint="left_hip_abduction_joint"/>
+    <jointpos name="left_hip_flexion_pos"    joint="left_hip_flexion_joint"/>
+    <jointpos name="left_knee_pos"           joint="left_knee_joint"/>
+    <jointpos name="left_ankle_pos"          joint="left_ankle_joint"/>
+    <jointpos name="right_hip_abduction_pos" joint="right_hip_abduction_joint"/>
+    <jointpos name="right_hip_flexion_pos"   joint="right_hip_flexion_joint"/>
+    <jointpos name="right_knee_pos"          joint="right_knee_joint"/>
+    <jointpos name="right_ankle_pos"         joint="right_ankle_joint"/>
+
+    <!-- Joint velocity sensors -->
+    <jointvel name="left_hip_abduction_vel"  joint="left_hip_abduction_joint"/>
+    <jointvel name="left_hip_flexion_vel"    joint="left_hip_flexion_joint"/>
+    <jointvel name="left_knee_vel"           joint="left_knee_joint"/>
+    <jointvel name="left_ankle_vel"          joint="left_ankle_joint"/>
+    <jointvel name="right_hip_abduction_vel" joint="right_hip_abduction_joint"/>
+    <jointvel name="right_hip_flexion_vel"   joint="right_hip_flexion_joint"/>
+    <jointvel name="right_knee_vel"          joint="right_knee_joint"/>
+    <jointvel name="right_ankle_vel"         joint="right_ankle_joint"/>
+
+    <!-- Actuator force sensors -->
+    <actuatorfrc name="left_hip_abduction_frc"  actuator="left_hip_abduction_ctrl"/>
+    <actuatorfrc name="left_hip_flexion_frc"    actuator="left_hip_flexion_ctrl"/>
+    <actuatorfrc name="left_knee_frc"           actuator="left_knee_ctrl"/>
+    <actuatorfrc name="left_ankle_frc"          actuator="left_ankle_ctrl"/>
+    <actuatorfrc name="right_hip_abduction_frc" actuator="right_hip_abduction_ctrl"/>
+    <actuatorfrc name="right_hip_flexion_frc"   actuator="right_hip_flexion_ctrl"/>
+    <actuatorfrc name="right_knee_frc"          actuator="right_knee_ctrl"/>
+    <actuatorfrc name="right_ankle_frc"         actuator="right_ankle_ctrl"/>
+
+    <!-- Contact/force at wheel sites -->
+    <framelinvel name="left_wheel_vel"  objtype="site" objname="left_contact_site"/>
+    <framelinvel name="right_wheel_vel" objtype="site" objname="right_contact_site"/>
+  </sensor>
+
+</mujoco>

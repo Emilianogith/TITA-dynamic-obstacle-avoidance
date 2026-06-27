@@ -76,9 +76,9 @@ void print_contacts(const mjModel* m, const mjData* d) {
 
 
 void apply_disturbance(mjModel* mj_model_ptr, mjData* mj_data_ptr, int& timestep_counter){
-  double point[3]{-0.1, 0.0, 0.0};
+  double point[3]{-0.1, 0.05, 0.0};
 
-  double force[3] {0.0, 0.0, -100.0}; // {110.0, -50.0, 110.0}; {-200.0, -160.0, -300.0};
+  double force[3] {50.0, -100.0, -100.0}; // {110.0, -50.0, 110.0}; {-200.0, -160.0, -300.0};
   double torque[3]{0.0, 0.0, 0.0};
 
   int torso_id = mj_name2id(mj_model_ptr, mjOBJ_BODY, "base_link");
@@ -150,7 +150,7 @@ int main() {
   // Load MJCF (for Mujoco):
   const int kErrorLength = 1024;          // load error string length
   char loadError[kErrorLength] = "";
-  const char* mjcf_filepath = "../tita_mj_description/tita_world.xml";
+  const char* mjcf_filepath = "../tita_mj_description/tita_v2.xml";
   mjModel* mj_model_ptr = mj_loadXML(mjcf_filepath, nullptr, loadError, kErrorLength);
   if (!mj_model_ptr) {
     std::cerr << "Error loading model: " << loadError << std::endl;
@@ -165,14 +165,14 @@ int main() {
 
 
   // Init robot posture:
-  mjtNum joint_left_leg_1_init = 0.0;
-  mjtNum joint_left_leg_2_init = 0.5;   // 0.25; (up-position)
-  mjtNum joint_left_leg_3_init = -1.0;  // -0.5; (up-position)
-  mjtNum joint_left_leg_4_init = 0.0;
-  mjtNum joint_right_leg_1_init = 0.0;
-  mjtNum joint_right_leg_2_init = 0.5;
-  mjtNum joint_right_leg_3_init = -1.0;
-  mjtNum joint_right_leg_4_init = 0.0;
+  mjtNum left_hip_abduction_joint  = 0.0;
+  mjtNum left_hip_flexion_joint    = 0.5;   // 0.25; (up-position)
+  mjtNum left_knee_joint           = -1.0;  // -0.5; (up-position)
+  mjtNum left_ankle_joint          = 0.0;
+  mjtNum right_hip_abduction_joint = 0.0;
+  mjtNum right_hip_flexion_joint   = 0.5;
+  mjtNum right_knee_joint          = -1.0;
+  mjtNum right_ankle_joint         = 0.0;
 
   mj_data_ptr->qpos[0] = 0.0;                                     // x
   mj_data_ptr->qpos[1] = 0.0;                                     // y
@@ -181,18 +181,18 @@ int main() {
   mj_data_ptr->qpos[4] = 0.0; //1.0 for upside down               // ε_x
   mj_data_ptr->qpos[5] = 0.0;                                     // ε_y
   mj_data_ptr->qpos[6] = 0.0;                                     // ε_z
-  mj_data_ptr->qpos[mj_model_ptr->jnt_qposadr[mj_name2id(mj_model_ptr, mjOBJ_JOINT, "joint_left_leg_1")]] = joint_left_leg_1_init;
-  mj_data_ptr->qpos[mj_model_ptr->jnt_qposadr[mj_name2id(mj_model_ptr, mjOBJ_JOINT, "joint_left_leg_2")]] = joint_left_leg_2_init;
-  mj_data_ptr->qpos[mj_model_ptr->jnt_qposadr[mj_name2id(mj_model_ptr, mjOBJ_JOINT, "joint_left_leg_3")]] = joint_left_leg_3_init;
-  mj_data_ptr->qpos[mj_model_ptr->jnt_qposadr[mj_name2id(mj_model_ptr, mjOBJ_JOINT, "joint_left_leg_4")]] = joint_left_leg_4_init;
-  mj_data_ptr->qpos[mj_model_ptr->jnt_qposadr[mj_name2id(mj_model_ptr, mjOBJ_JOINT, "joint_right_leg_1")]] = joint_right_leg_1_init;
-  mj_data_ptr->qpos[mj_model_ptr->jnt_qposadr[mj_name2id(mj_model_ptr, mjOBJ_JOINT, "joint_right_leg_2")]] = joint_right_leg_2_init;
-  mj_data_ptr->qpos[mj_model_ptr->jnt_qposadr[mj_name2id(mj_model_ptr, mjOBJ_JOINT, "joint_right_leg_3")]] = joint_right_leg_3_init;
-  mj_data_ptr->qpos[mj_model_ptr->jnt_qposadr[mj_name2id(mj_model_ptr, mjOBJ_JOINT, "joint_right_leg_4")]] = joint_right_leg_4_init;
+  mj_data_ptr->qpos[mj_model_ptr->jnt_qposadr[mj_name2id(mj_model_ptr, mjOBJ_JOINT, "left_hip_abduction_joint")]] = left_hip_abduction_joint;
+  mj_data_ptr->qpos[mj_model_ptr->jnt_qposadr[mj_name2id(mj_model_ptr, mjOBJ_JOINT, "left_hip_flexion_joint")]] = left_hip_flexion_joint;
+  mj_data_ptr->qpos[mj_model_ptr->jnt_qposadr[mj_name2id(mj_model_ptr, mjOBJ_JOINT, "left_knee_joint")]] = left_knee_joint;
+  mj_data_ptr->qpos[mj_model_ptr->jnt_qposadr[mj_name2id(mj_model_ptr, mjOBJ_JOINT, "left_ankle_joint")]] = left_ankle_joint;
+  mj_data_ptr->qpos[mj_model_ptr->jnt_qposadr[mj_name2id(mj_model_ptr, mjOBJ_JOINT, "right_hip_abduction_joint")]] = right_hip_abduction_joint;
+  mj_data_ptr->qpos[mj_model_ptr->jnt_qposadr[mj_name2id(mj_model_ptr, mjOBJ_JOINT, "right_hip_flexion_joint")]] = right_hip_flexion_joint;
+  mj_data_ptr->qpos[mj_model_ptr->jnt_qposadr[mj_name2id(mj_model_ptr, mjOBJ_JOINT, "right_knee_joint")]] = right_knee_joint;
+  mj_data_ptr->qpos[mj_model_ptr->jnt_qposadr[mj_name2id(mj_model_ptr, mjOBJ_JOINT, "right_ankle_joint")]] = right_ankle_joint;
 
   mjtNum* qpos0 = (mjtNum*) malloc(sizeof(mjtNum) * mj_model_ptr->nq);
   memcpy(qpos0, mj_data_ptr->qpos, mj_model_ptr->nq * sizeof(mjtNum));
-  
+
 
   // extracting armatures values from the simulation
   std::map<std::string, double> armatures;
@@ -204,7 +204,7 @@ int main() {
   }
 
 
-  // Walking Manager:
+  // // Walking Manager:
   labrob::RobotState initial_robot_state = robot_state_from_mujoco(mj_model_ptr, mj_data_ptr);
   labrob::WalkingManager walking_manager;
   walking_manager.init(initial_robot_state, armatures);

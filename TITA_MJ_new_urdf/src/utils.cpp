@@ -34,7 +34,7 @@ robot_state_to_pinocchio_joint_configuration(
   // labrob::RobotState representation to Pinocchio representation:
   // TODO: RobotState also has information about the velocity of the floating base.
   // TODO: is there a less error-prone way to convert representation?
-  Eigen::VectorXd q(robot_model.nq);
+  Eigen::VectorXd q(robot_model.njoints + 6);
   q.head<3>() = robot_state.position;
   q.segment<4>(3) = robot_state.orientation.coeffs();
   // NOTE: start from joint id (2) to skip frames "universe" and "root_joint".

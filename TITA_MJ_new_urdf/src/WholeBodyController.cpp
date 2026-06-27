@@ -7,8 +7,18 @@ WholeBodyControllerParams WholeBodyControllerParams::getDefaultParams() {
   params.Kp_motion = 250.0;                    // 120.0
   params.Kd_motion = 95.0;                     // 65.0
 
-  params.Kp_torso = 250.0;                     // 120.0
-  params.Kd_torso = 95.0;                      // 65.0
+  params.Kp_roll = 250.0;
+  params.Kd_roll = 95.0;
+  params.Ki_roll = 100.0;
+
+  params.Kp_pitch = 250.0;
+  params.Kd_pitch = 95.0;
+  params.Ki_pitch = 100.0;
+
+  params.Kp_yaw = 250.0;
+  params.Kd_yaw = 95.0;
+  params.Ki_yaw = 0.0;
+
 
   params.Kp_regulation = 0.0;            
   params.Kd_regulation = 0.0;      
@@ -32,6 +42,16 @@ WholeBodyControllerParams WholeBodyControllerParams::getDefaultParams() {
 
   params.weight_tau_reg = 1e-8;   // prova per gambe trascinate
 
+  // for integral action
+  params.integral_error_roll_ = 0.0;
+  params.clamp_integral_roll_ = 0.9;
+
+  params.integral_error_pitch_ = 0.0;
+  params.clamp_integral_pitch_ = 0.9;
+
+  params.integral_error_yaw_ = 0.0;
+  params.clamp_integral_yaw_ = 0.7;
+
   return params;
 }
 
@@ -39,8 +59,18 @@ WholeBodyControllerParams WholeBodyControllerParams::getRobustParams() {
   auto params = WholeBodyControllerParams::getDefaultParams();
   params.Kp_motion = 2500.0;
   params.Kd_motion = 300.0; 
-  params.Kp_torso = 2500.0;                     // 120.0
-  params.Kd_torso = 300.0;                      // 65.0
+
+  params.Kp_roll = 2500.0;
+  params.Kd_roll = 300.0;
+  params.Ki_roll = 0.0;
+
+  params.Kp_pitch = 2500.0;
+  params.Kd_pitch = 300.0;
+  params.Ki_pitch = 0.0;
+
+  params.Kp_yaw = 2500.0;
+  params.Kd_yaw = 300.0;
+  params.Ki_yaw = 0.0;
 
   params.Kp_wheel = 1600.0;   
   params.Kd_wheel = 200.0;          
@@ -57,13 +87,24 @@ WholeBodyControllerParams WholeBodyControllerParams::getJumpParams() {
   auto jump_params = WholeBodyControllerParams::getDefaultParams();
   jump_params.Kp_motion = 1000.0;
   jump_params.Kd_motion = 200.0; 
-  jump_params.Kp_torso = 1000.0;
-  jump_params.Kd_torso = 200.0; 
+
+  jump_params.Kp_roll = 1000.0;
+  jump_params.Kd_roll = 200.0;
+  jump_params.Ki_roll = 0.0;
+
+  jump_params.Kp_pitch = 1000.0;
+  jump_params.Kd_pitch = 200.0;
+  jump_params.Ki_pitch = 0.0;
+
+  jump_params.Kp_yaw = 1000.0;
+  jump_params.Kd_yaw = 200.0;
+  jump_params.Ki_yaw = 0.0;
 
   jump_params.Kp_wheel = 1800.0;   
   jump_params.Kd_wheel = 100.0;      
   
   jump_params.weight_angular_momentum = 0.0;   
+
   return jump_params;
 }
 
@@ -72,18 +113,18 @@ WholeBodyControllerParams WholeBodyControllerParams::getJumpParams() {
 WholeBodyController::WholeBodyController(
     const WholeBodyControllerParams& params,
     const pinocchio::Model& robot_model,
-    double sample_time,
+    double sample_time_,
     std::map<std::string, double>& armatures): 
     robot_model_(&robot_model),
-    sample_time_(sample_time),
+    sample_time_(sample_time_),
     params_(params)
 {
 
   robot_data_ = pinocchio::Data(*robot_model_);
 
-  right_leg4_idx_ = robot_model_->getFrameId("right_leg_4");
-  left_leg4_idx_ = robot_model_->getFrameId("left_leg_4");
-  base_link_idx_ = robot_model_->getFrameId("base_link");
+  right_leg4_idx_ = robot_model_->getFrameId("right_wheel");
+  left_leg4_idx_ = robot_model_->getFrameId("left_wheel");
+  base_link_idx_ = robot_model_->getFrameId("pelvis");
 
   wheel_radius_ = 0.0925;
   wheel_width_  = 0.034;
@@ -236,7 +277,44 @@ WholeBodyController::compute_inverse_dynamics(
   Eigen::VectorXd a_com_total = desired.com.acc + params_.Kp_motion * err_com + params_.Kd_motion * err_com_vel;
   Eigen::VectorXd a_lwheel_total = desired.lwheel.acc.head(select_wheel_pose) + params_.Kp_wheel * err_lwheel.head(select_wheel_pose) + params_.Kd_wheel * err_lwheel_vel.head(select_wheel_pose);
   Eigen::VectorXd a_rwheel_total = desired.rwheel.acc.head(select_wheel_pose) + params_.Kp_wheel * err_rwheel.head(select_wheel_pose) + params_.Kd_wheel * err_rwheel_vel.head(select_wheel_pose);
-  Eigen::VectorXd a_base_orientation_total = desired.base_link.acc + params_.Kp_torso * err_base_orientation + params_.Kd_torso * err_base_orientation_vel;
+  
+  
+  
+  // integral action
+  params_.integral_error_roll_  += err_base_orientation(0) * sample_time_;
+  params_.integral_error_pitch_ += err_base_orientation(1) * sample_time_;
+  params_.integral_error_yaw_   += err_base_orientation(2) * sample_time_;
+
+  if (std::abs(params_.integral_error_roll_) > params_.clamp_integral_roll_) 
+    params_.integral_error_roll_ = params_.integral_error_roll_ / std::abs(params_.integral_error_roll_) * params_.clamp_integral_roll_;
+
+  if (std::abs(params_.integral_error_pitch_) > params_.clamp_integral_pitch_) 
+    params_.integral_error_pitch_ = params_.integral_error_pitch_ / std::abs(params_.integral_error_pitch_) * params_.clamp_integral_pitch_;
+
+  if (std::abs(params_.integral_error_yaw_) > params_.clamp_integral_yaw_) 
+    params_.integral_error_yaw_ = params_.integral_error_yaw_ / std::abs(params_.integral_error_yaw_) * params_.clamp_integral_yaw_;
+  
+  Eigen::Vector3d integral_error = Eigen::Vector3d(params_.integral_error_roll_,
+                                                   params_.integral_error_pitch_,
+                                                   params_.integral_error_yaw_);
+
+  Eigen::Matrix3d Kp_orientation;
+  Kp_orientation << params_.Kp_roll, 0.0, 0.0,
+                    0.0, params_.Kp_pitch, 0.0,
+                    0.0, 0.0, params_.Kp_yaw;
+  
+  Eigen::Matrix3d Kd_orientation;
+  Kd_orientation << params_.Kd_roll, 0.0, 0.0,
+                    0.0, params_.Kd_pitch, 0.0,
+                    0.0, 0.0, params_.Kd_yaw;
+
+  Eigen::Matrix3d Ki_orientation;
+  Ki_orientation << params_.Ki_roll, 0.0, 0.0,
+                    0.0, params_.Ki_pitch, 0.0,
+                    0.0, 0.0, params_.Ki_yaw;
+  
+  
+  Eigen::VectorXd a_base_orientation_total = desired.base_link.acc + Kp_orientation * err_base_orientation + Kd_orientation * err_base_orientation_vel + Ki_orientation * integral_error;
   
 
 
@@ -492,6 +570,11 @@ WholeBodyController::compute_inverse_dynamics(
 
   for(pinocchio::JointIndex joint_id = 2; joint_id < (pinocchio::JointIndex) robot_model_->njoints; ++joint_id) {
     const auto& joint_name = robot_model_->names[joint_id];
+
+
+    std ::cout << "WBC joint_name " << joint_name << std::endl;
+
+
     joint_torque[joint_name] = tau[joint_id - 2];
     joint_acceleration[joint_name] = q_ddot[joint_id - 2 + 6];  // +6 skip the floating base
   }

@@ -94,6 +94,16 @@ void labrob::MPC::init_solver(Eigen::Vector<double, N_IN> x_IN){
 
 void labrob::MPC::solve(Eigen::Vector<double, N_IN> x_IN){
 
+
+
+  double h_com = x_IN(2);
+  double h_com_ref = walkingPlanner_ptr_->get_xref_at_time_ms(t_msec)(2);
+
+  integral_com_height_ += (h_com_ref - h_com) * dt_;
+  if (std::abs(integral_com_height_) > integral_clamp_)
+    integral_com_height_ = integral_com_height_ / std::abs(integral_com_height_) * integral_clamp_;
+
+
   // update reference in the Action models
   update_actionModel();
 
@@ -135,6 +145,7 @@ void labrob::MPC::solve(Eigen::Vector<double, N_IN> x_IN){
   us[NH - 1] = u_traj[NH- 1]; 
 
 
+ 
 
   // Build solution
   const auto& u_prediction = u_traj[0];
@@ -207,11 +218,18 @@ void labrob::MPC::update_actionModel(){
   // running stages
   for (int i = 0; i < NH; ++i) {
       double t_prevision = t_msec + dt_ms * i;
-      di_models_[i]->setReference(walkingPlanner_ptr_->get_xref_at_time_ms(t_prevision),
+
+      Eigen::VectorXd x_ref = walkingPlanner_ptr_->get_xref_at_time_ms(t_prevision);
+      x_ref(2) = x_ref(2) + KI * integral_com_height_;
+
+      di_models_[i]->setReference(x_ref,
                                   walkingPlanner_ptr_->get_uref_at_time_ms(t_prevision));
   }
     
   // terminal stage
   double t_prevision = t_msec + dt_ms * NH;
-  terminalModel_->setReference(walkingPlanner_ptr_->get_xref_at_time_ms(t_prevision));   
+
+  Eigen::VectorXd x_ref = walkingPlanner_ptr_->get_xref_at_time_ms(t_prevision);
+  x_ref(2) = x_ref(2) + KI * integral_com_height_;
+  terminalModel_->setReference(x_ref);   
 }

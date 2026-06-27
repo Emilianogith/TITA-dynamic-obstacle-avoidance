@@ -86,6 +86,10 @@ private:
   std::vector<Eigen::VectorXd> xs;
   std::vector<Eigen::VectorXd> us;
 
+  double integral_com_height_ = 0.0;
+  double integral_clamp_ = 0.9;
+  double KI = 10;
+
 
   // FDDP solver
   std::shared_ptr<SolverFDDP> solver;

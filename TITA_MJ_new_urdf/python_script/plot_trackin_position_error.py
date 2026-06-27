@@ -143,16 +143,16 @@ if os.path.exists(plan_file):
     plt.tight_layout()
 
 
-    fig_orient, ax_orient = plt.subplots(figsize=(10, 7))
-    ax_orient.plot(t_ms, roll, label="Roll", linewidth=2)
-    ax_orient.plot(t_ms, pitch, label="Pitch", linewidth=2)
-    ax_orient.plot(t_ms, yaw, label="Yaw", linewidth=2)
-    ax_orient.set_xlabel("Time [ms]")
-    ax_orient.set_ylabel("Angle [rad]")
-    ax_orient.set_title("Base orientation")
-    ax_orient.legend(loc="lower right")
-    ax_orient.grid(True)
-    plt.tight_layout()
+fig_orient, ax_orient = plt.subplots(figsize=(10, 7))
+ax_orient.plot(t_ms, roll, label="Roll", linewidth=2)
+ax_orient.plot(t_ms, pitch, label="Pitch", linewidth=2)
+ax_orient.plot(t_ms, yaw, label="Yaw", linewidth=2)
+ax_orient.set_xlabel("Time [ms]")
+ax_orient.set_ylabel("Angle [rad]")
+ax_orient.set_title("Base orientation")
+ax_orient.legend(loc="lower right")
+ax_orient.grid(True)
+plt.tight_layout()
 
 
 
