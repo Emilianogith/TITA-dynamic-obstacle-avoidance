@@ -5,21 +5,42 @@ namespace labrob {
 WholeBodyControllerParams WholeBodyControllerParams::getDefaultParams() {
   static WholeBodyControllerParams params;
   params.Kp_motion = 250.0;                    // 120.0
-  params.Kd_motion = 50.0;                     // 65.0
+  params.Kd_motion = 105.0;                     // 65.0
+  params.Ki_motion = 0.0;                     // 65.0
 
-  params.Kp_torso = 300.0;                     // 120.0
-  params.Kd_torso = 80.0;                      // 65.0
-  params.Ki_torso = 100.0;                     // 65.0
+  params.Kp_roll = 200.0;                     // 120.0
+  params.Kd_roll = 80.0;                      // 65.0
+  params.Ki_roll = 75.0;                     // 65.0
+  params.Kp_pitch = 200.0;                     // 120.0
+  params.Kd_pitch = 80.0;                      // 65.0
+  params.Ki_pitch = 75.0;                     // 65.0
+  params.Kp_yaw = 200.0;                     // 120.0
+  params.Kd_yaw = 80.0;                      // 65.0
+  params.Ki_yaw = 0.0;                     // 65.0
+
+  params.Kp_torso = Eigen::Matrix3d::Zero();
+  params.Kp_torso(0, 0) = params.Kp_roll;
+  params.Kp_torso(1, 1) = params.Kp_pitch;
+  params.Kp_torso(2, 2) = params.Kp_yaw;
+  params.Kd_torso = Eigen::Matrix3d::Zero();
+  params.Kd_torso(0, 0) = params.Kd_roll;
+  params.Kd_torso(1, 1) = params.Kd_pitch;
+  params.Kd_torso(2, 2) = params.Kd_yaw;
+  params.Ki_torso = Eigen::Matrix3d::Zero();
+  params.Ki_torso(0, 0) = params.Ki_roll;
+  params.Ki_torso(1, 1) = params.Ki_pitch;
+  params.Ki_torso(2, 2) = params.Ki_yaw;
+
 
 
   params.Kp_regulation = 0.0;            
   params.Kd_regulation = 0.0;      
 
   params.Kp_wheel = 250.0;                     // 95.0  
-  params.Kd_wheel = 50.0;                      // 75.0         
+  params.Kd_wheel = 75.0;                      // 75.0               
 
   params.weight_q_ddot = 1e-6;                 // 1e-6    
-  params.weight_com = 0.05;                     // 0.05           
+  params.weight_com = 0.5;                     // 0.05           
   params.weight_lwheel = 0.05;                 // 0.05              
   params.weight_rwheel = 0.05;                 // 0.05              
   params.weight_base = 0.01;                   // 0.05        
@@ -32,9 +53,10 @@ WholeBodyControllerParams WholeBodyControllerParams::getDefaultParams() {
                   
   params.mu = 0.9;                              // 0.9
 
-  params.integral_clamp = 0.9;
-
   params.weight_tau_reg = 1e-8;   // prova per gambe trascinate
+
+  params.integral_clamp_torso = 0.7; // anti-windup clamp for the torso orientation integral term
+  params.integral_clamp_com = 0.7; // anti-windup clamp for the torso orientation integral term
 
   return params;
 }
@@ -43,10 +65,35 @@ WholeBodyControllerParams WholeBodyControllerParams::getRobustParams() {
   auto params = WholeBodyControllerParams::getDefaultParams();
   params.Kp_motion = 2500.0;
   params.Kd_motion = 300.0; 
+  params.Ki_motion = 100.0;                     
 
-  params.Kp_torso = 2500.0;                     // 120.0
-  params.Kd_torso = 300.0;                      // 65.0
-  params.Ki_torso = 100.0;                     // 65.0
+  // params.Kp_torso = 2500.0;                     // 120.0
+  // params.Kd_torso = 300.0;                      // 65.0
+  // params.Ki_torso = 100.0;                     // 65.0
+
+
+  params.Kp_roll = 200.0;                     // 120.0
+  params.Kd_roll = 80.0;                      // 65.0
+  params.Ki_roll = 75.0;                     // 65.0
+  params.Kp_pitch = 200.0;                     // 120.0
+  params.Kd_pitch = 80.0;                      // 65.0
+  params.Ki_pitch = 75.0;                     // 65.0
+  params.Kp_yaw = 200.0;                     // 120.0
+  params.Kd_yaw = 80.0;                      // 65.0
+  params.Ki_yaw = 0.0;                     // 65.0
+
+  params.Kp_torso = Eigen::Matrix3d::Zero();
+  params.Kp_torso(0, 0) = params.Kp_roll;
+  params.Kp_torso(1, 1) = params.Kp_pitch;
+  params.Kp_torso(2, 2) = params.Kp_yaw;
+  params.Kd_torso = Eigen::Matrix3d::Zero();
+  params.Kd_torso(0, 0) = params.Kd_roll;
+  params.Kd_torso(1, 1) = params.Kd_pitch;
+  params.Kd_torso(2, 2) = params.Kd_yaw;
+  params.Ki_torso = Eigen::Matrix3d::Zero();
+  params.Ki_torso(0, 0) = params.Ki_roll;
+  params.Ki_torso(1, 1) = params.Ki_pitch;
+  params.Ki_torso(2, 2) = params.Ki_yaw;
 
   params.Kp_wheel = 1600.0;   
   params.Kd_wheel = 200.0;          
@@ -63,10 +110,35 @@ WholeBodyControllerParams WholeBodyControllerParams::getJumpParams() {
   auto jump_params = WholeBodyControllerParams::getDefaultParams();
   jump_params.Kp_motion = 1000.0;
   jump_params.Kd_motion = 200.0; 
+  jump_params.Ki_motion = 100.0; 
 
-  jump_params.Kp_torso = 1000.0;
-  jump_params.Kd_torso = 200.0; 
-  jump_params.Ki_torso = 100.0; 
+  // jump_params.Kp_torso = 1000.0;
+  // jump_params.Kd_torso = 200.0; 
+  // jump_params.Ki_torso = 100.0; 
+
+
+  jump_params.Kp_roll = 200.0;                     // 120.0
+  jump_params.Kd_roll = 80.0;                      // 65.0
+  jump_params.Ki_roll = 75.0;                     // 65.0
+  jump_params.Kp_pitch = 200.0;                     // 120.0
+  jump_params.Kd_pitch = 80.0;                      // 65.0
+  jump_params.Ki_pitch = 75.0;                     // 65.0
+  jump_params.Kp_yaw = 200.0;                     // 120.0
+  jump_params.Kd_yaw = 80.0;                      // 65.0
+  jump_params.Ki_yaw = 0.0;                     // 65.0
+
+  jump_params.Kp_torso = Eigen::Matrix3d::Zero();
+  jump_params.Kp_torso(0, 0) = jump_params.Kp_roll;
+  jump_params.Kp_torso(1, 1) = jump_params.Kp_pitch;
+  jump_params.Kp_torso(2, 2) = jump_params.Kp_yaw;
+  jump_params.Kd_torso = Eigen::Matrix3d::Zero();
+  jump_params.Kd_torso(0, 0) = jump_params.Kd_roll;
+  jump_params.Kd_torso(1, 1) = jump_params.Kd_pitch;
+  jump_params.Kd_torso(2, 2) = jump_params.Kd_yaw;
+  jump_params.Ki_torso = Eigen::Matrix3d::Zero();
+  jump_params.Ki_torso(0, 0) = jump_params.Ki_roll;
+  jump_params.Ki_torso(1, 1) = jump_params.Ki_pitch;
+  jump_params.Ki_torso(2, 2) = jump_params.Ki_yaw;
 
   jump_params.Kp_wheel = 1800.0;   
   jump_params.Kd_wheel = 100.0;      
@@ -214,12 +286,13 @@ WholeBodyController::compute_inverse_dynamics(
   );
   auto err_rwheel_vel = desired.rwheel.vel - current_rwheel_vel;
 
+
   auto err_base_orientation = err_rotation(desired.base_link.pos, current_base_link_pos);
   auto err_base_orientation_vel = desired.base_link.vel - current_base_link_vel;
 
   Eigen::VectorXd q_joint = q.tail(q.size() - 7);
   Eigen::VectorXd qdot_joint = qdot.tail(qdot.size() - 6);
-  
+
   Eigen::VectorXd err_posture(6 + n_joints_);
   err_posture << Eigen::VectorXd::Zero(6), desired.qjnt - q_joint;
 
@@ -238,22 +311,27 @@ WholeBodyController::compute_inverse_dynamics(
   cmm_selection_matrix(2, 5) = params_.cmm_selection_matrix_z;
 
 
-  Eigen::VectorXd desired_qddot(6 + n_joints_);
-  desired_qddot << Eigen::VectorXd::Zero(6), desired.qjntddot;
-  Eigen::VectorXd a_jnt_total = desired_qddot + params_.Kp_regulation * err_posture + params_.Kd_regulation * err_posture_vel;
-  Eigen::VectorXd a_com_total = desired.com.acc + params_.Kp_motion * err_com + params_.Kd_motion * err_com_vel;
-  Eigen::VectorXd a_lwheel_total = desired.lwheel.acc.head(select_wheel_pose) + params_.Kp_wheel * err_lwheel.head(select_wheel_pose) + params_.Kd_wheel * err_lwheel_vel.head(select_wheel_pose);
-  Eigen::VectorXd a_rwheel_total = desired.rwheel.acc.head(select_wheel_pose) + params_.Kp_wheel * err_rwheel.head(select_wheel_pose) + params_.Kd_wheel * err_rwheel_vel.head(select_wheel_pose);
-
-
   // added integral action
   // Integrate with anti-windup clamp
   base_orient_error_integral_ += err_base_orientation * sample_time_;
-  base_orient_error_integral_ = base_orient_error_integral_.cwiseMax(-params_.integral_clamp)
-                                                          .cwiseMin( params_.integral_clamp);
+  base_orient_error_integral_ = base_orient_error_integral_.cwiseMax(-params_.integral_clamp_torso)
+                                                          .cwiseMin( params_.integral_clamp_torso);
   
+  // added integral action
+  // Integrate with anti-windup clamp
+  com_error_integral_ += err_com * sample_time_;
+  com_error_integral_ = com_error_integral_.cwiseMax(-params_.integral_clamp_com)
+                                                          .cwiseMin( params_.integral_clamp_com);
+
+  Eigen::VectorXd desired_qddot(6 + n_joints_);
+  desired_qddot << Eigen::VectorXd::Zero(6), desired.qjntddot;
+  Eigen::VectorXd a_jnt_total = desired_qddot + params_.Kp_regulation * err_posture + params_.Kd_regulation * err_posture_vel;
+  Eigen::VectorXd a_com_total = desired.com.acc + params_.Kp_motion * err_com + params_.Kd_motion * err_com_vel + params_.Ki_motion * com_error_integral_;
+  Eigen::VectorXd a_lwheel_total = desired.lwheel.acc.head(select_wheel_pose) + params_.Kp_wheel * err_lwheel.head(select_wheel_pose) + params_.Kd_wheel * err_lwheel_vel.head(select_wheel_pose);
+  Eigen::VectorXd a_rwheel_total = desired.rwheel.acc.head(select_wheel_pose) + params_.Kp_wheel * err_rwheel.head(select_wheel_pose) + params_.Kd_wheel * err_rwheel_vel.head(select_wheel_pose);  
   Eigen::VectorXd a_base_orientation_total = desired.base_link.acc + params_.Kp_torso * err_base_orientation + params_.Kd_torso * err_base_orientation_vel + params_.Ki_torso * base_orient_error_integral_;
 
+  
 
   // Build cost function
   Eigen::MatrixXd H_acc = Eigen::MatrixXd::Zero(6 + n_joints_, 6 + n_joints_);
@@ -391,8 +469,6 @@ WholeBodyController::compute_inverse_dynamics(
           H_acc.cols() + 2 * H_force_one.cols(),
           H_tau.rows(),
           H_tau.cols()) = H_tau;
-
-  
   Eigen::VectorXd f(f_acc.size() + 2 * f_force_one.size() + f_tau.size());
   f << f_acc, f_force_one, f_force_one, f_tau;
 
@@ -498,6 +574,7 @@ WholeBodyController::compute_inverse_dynamics(
   wbc_solver_ptr_->solve(H, f, A, b, C, d_min, d_max);
   Eigen::VectorXd solution = wbc_solver_ptr_->get_solution();
   Eigen::VectorXd q_ddot = solution.head(6 + n_joints_);  
+  contact_forces_ = solution.segment(6 + n_joints_, 2 * 3 * n_contacts_);
   Eigen::VectorXd tau = solution.tail(n_joints_);
 
 

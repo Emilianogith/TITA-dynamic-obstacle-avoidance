@@ -24,10 +24,21 @@ namespace labrob {
 struct WholeBodyControllerParams {
   double Kp_motion;
   double Kd_motion;
+  double Ki_motion;
 
-  double Kp_torso;
-  double Kd_torso;
-  double Ki_torso;
+  Eigen::Matrix3d Kp_torso;
+  Eigen::Matrix3d Kd_torso;
+  Eigen::Matrix3d Ki_torso;
+
+  double Kp_roll;
+  double Kd_roll;
+  double Ki_roll;
+  double Kp_pitch;
+  double Kd_pitch;
+  double Ki_pitch;
+  double Kp_yaw;
+  double Kd_yaw;
+  double Ki_yaw;
 
   double Kp_regulation;
   double Kd_regulation;
@@ -51,7 +62,8 @@ struct WholeBodyControllerParams {
 
   double weight_tau_reg;
 
-  double integral_clamp;
+  double integral_clamp_torso;
+  double integral_clamp_com;
 
   static WholeBodyControllerParams getDefaultParams();
   static WholeBodyControllerParams getRobustParams();
@@ -112,6 +124,7 @@ class WholeBodyController {
   int n_wbc_inequalities_;
 
   Eigen::Vector3d base_orient_error_integral_ = Eigen::Vector3d::Zero();
+  Eigen::Vector3d com_error_integral_ = Eigen::Vector3d::Zero();
 
   std::unique_ptr<qpsolvers::QPSolverEigenWrapper<double>> wbc_solver_ptr_;
 

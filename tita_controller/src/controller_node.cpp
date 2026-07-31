@@ -167,7 +167,7 @@ public:
 
         state_filter_ptr_ = std::make_shared<labrob::KF>(robot_model_);        
         robot_odometry_ptr_ = std::make_shared<labrob::RobotOdometry>(robot_model_);
-        // wheel_filter_ptr_ = std::make_shared<labrob::wheel_KF>();   
+        wheel_filter_ptr_ = std::make_shared<labrob::wheel_KF>();   
 
 
         // ---------- KF log ----------
@@ -340,19 +340,19 @@ private:
 
 
         // ----- filter noisy wheels encoder data ------
-        // double q_wL_meas = robot_sensor_.joints["joint_left_leg_4"].pos;
-        // double q_wR_meas = robot_sensor_.joints["joint_right_leg_4"].pos;
+        double q_wL_meas = robot_sensor_.joints["joint_left_leg_4"].pos;
+        double q_wR_meas = robot_sensor_.joints["joint_right_leg_4"].pos;
 
-        // if (!received_joint_state_)  
-        // {
-        //     wheel_filter_ptr_->set_initial_condition(q_wL_meas, q_wR_meas);
-        //     t_prev_joint_msg_ = rclcpp::Time(0, 0, RCL_ROS_TIME);
-        // }
+        if (!received_joint_state_)  
+        {
+            wheel_filter_ptr_->set_initial_condition(q_wL_meas, q_wR_meas);
+            t_prev_joint_msg_ = rclcpp::Time(0, 0, RCL_ROS_TIME);
+        }
       
-        // rclcpp::Time t = msg->header.stamp;
-        // double Ts = (t - t_prev_joint_msg_).seconds();            // check at which frequency publishes /tita4267305/joint_states!!!!!!!
-        // Eigen::Vector<double, 4> wheels_state = wheel_filter_ptr_->compute_KF_estimate(Ts, q_wL_meas, q_wR_meas);
-        // t_prev_joint_msg_ = t;
+        rclcpp::Time t = msg->header.stamp;
+        double Ts = (t - t_prev_joint_msg_).seconds();            // check at which frequency publishes /tita4267305/joint_states!!!!!!!
+        Eigen::Vector<double, 4> wheels_state = wheel_filter_ptr_->compute_KF_estimate(Ts, q_wL_meas, q_wR_meas);
+        t_prev_joint_msg_ = t;
         // ---------------------------------------------
 
         // fill joint state
@@ -364,16 +364,16 @@ private:
 
 
             // special handling for wheel joints to apply low-pass filter and log
-            // if (name == "joint_left_leg_4"){ 
+            if (name == "joint_left_leg_4"){ 
 
-            //     robot_state_.joint_state[name].pos = wheels_state(0); 
-            //     robot_state_.joint_state[name].vel = wheels_state(1);
-            // }
-            // else if (name == "joint_right_leg_4"){
+                robot_state_.joint_state[name].pos = wheels_state(0); 
+                robot_state_.joint_state[name].vel = wheels_state(1);
+            }
+            else if (name == "joint_right_leg_4"){
                 
-            //     robot_state_.joint_state[name].pos = wheels_state(2); 
-            //     robot_state_.joint_state[name].vel = wheels_state(3);
-            // }
+                robot_state_.joint_state[name].pos = wheels_state(2); 
+                robot_state_.joint_state[name].vel = wheels_state(3);
+            }
         }
 
         // needed to ensure joint states are received at least once before starting the controller
@@ -912,7 +912,7 @@ private:
     std::shared_ptr<labrob::KF> state_filter_ptr_;
     std::shared_ptr<labrob::RobotOdometry> robot_odometry_ptr_;
     std::shared_ptr<tf2_ros::TransformBroadcaster> tf_broadcaster_;
-    // std::shared_ptr<labrob::wheel_KF>  wheel_filter_ptr_;
+    std::shared_ptr<labrob::wheel_KF>  wheel_filter_ptr_;
 
     // log files
     std::string log_path_;
