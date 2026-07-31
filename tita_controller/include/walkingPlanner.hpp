@@ -64,10 +64,10 @@ class walkingPlanner {
 
     double x0          = pcom(0);
     double y0          = pcom(1);
-    double z0          = pcom(2) +0.05;      // lift the robot of 1 cm 
+    double z0          = pcom(2) + 0.06;      // lift the robot of 1 cm 
     double z0_contact  = 0.0;
 
-    double z_min       = 0.20;
+    double z_min       = 0.24;
     double z_max       = 0.32;
  
     double x = x0;
@@ -235,13 +235,26 @@ class walkingPlanner {
 
 
     // down cubic poly params
-    double disc = (v0_jump + 2 * vz) * (v0_jump + 2 * vz) - 6 * g * (z_start_jump - z);
-    double T_down = ((v0_jump + 2 * vz) + std::sqrt(disc)) / g;
+    // double disc = (v0_jump + 2 * vz) * (v0_jump + 2 * vz) - 6 * g * (z_start_jump - z);
+    // double T_down = ((v0_jump + 2 * vz) + std::sqrt(disc)) / g;
 
-    double d_down = z;
+    // double d_down = z;
+    // double c_down = vz * T_down;
+    // double b_down = - 0.5 * g * T_down * T_down;
+    // double a_down = (T_down / 3.0) * (v0_jump - vz + g * T_down);
+
+
+
+    double T_down = 1.2;   // pick any duration you want
+    double v1_down = v0_jump;                        // desired velocity at end of crouch
+    double p0 = z, p1 = z_start_jump;                // = same height
+
+    double d_down = p0;
     double c_down = vz * T_down;
-    double b_down = - 0.5 * g * T_down * T_down;
-    double a_down = (T_down / 3.0) * (v0_jump - vz + g * T_down);
+    double b_down = 3.0 * (p1 - p0) - T_down * (2.0 * vz + v1_down);
+    double a_down = -2.0 * (p1 - p0) + T_down * (vz + v1_down);
+
+
 
 
     // up cubic poly params
@@ -344,6 +357,114 @@ class walkingPlanner {
     }
 
   }
+
+
+
+
+
+// CoM-only trajectory: cubic down -> plain kinematic parabola -> cubic back up to the initial
+// CoM height. No ballistic/gravity model — the "arc" is a geometric parabola in tau, not a
+// projectile. Legs stay in ground contact throughout: jump_state forced to 0, no leg/contact
+// states (indices 8, 9) are written. All phase durations are scaled by slow_factor.
+void jump_contact(const double& t_msec, const double h_down, const double h_arc,
+                       const double T_down_nom, const double T_arc_nom, const double T_up_nom,
+                       const double slow_factor = 1.0){
+
+  double t0 = t_msec / 1000;
+  int current_time_step = get_time_step_idx(t_msec);
+  double com_z_cur = x_ref.col(current_time_step)(2);
+
+  double z_start = com_z_cur;          // initial CoM height == final target height
+  double z_low   = com_z_cur - h_down; // bottom of the crouch/lower point
+
+  // durations, stretched by slow_factor
+  double T_down = T_down_nom * slow_factor;
+  double T_arc  = T_arc_nom  * slow_factor;
+  double T_up   = T_up_nom   * slow_factor;
+
+  // --- parabola boundary velocities (kinematic, not ballistic) ---
+  // z(tau) = z_low + 4*h_arc*tau*(1-tau),  tau in [0,1]
+  // dz/dtau = 4*h_arc*(1 - 2*tau)  ->  dz/dt = dz/dtau / T_arc
+  double v_arc_in  =  4.0 * h_arc / T_arc;   // velocity entering the parabola (tau=0), moving up
+  double v_arc_out = -4.0 * h_arc / T_arc;   // velocity leaving the parabola (tau=1), moving down (symmetric)
+
+  // --- down cubic (Hermite): (z_start, v=0) -> (z_low, v=v_arc_in) over T_down ---
+  double p0d = z_start, p1d = z_low, m0d = 0.0, m1d = v_arc_in;
+
+  // --- up cubic (Hermite): (z_low, v=v_arc_out) -> (z_start, v=0) over T_up ---
+  double p0u = z_low, p1u = z_start, m0u = v_arc_out, m1u = 0.0;
+
+  double T_total = T_down + T_arc + T_up;
+
+  if (t0 + T_total > T){
+    stop_trajectory(t_msec);
+    return;
+  }
+  int N_STEP_ARC = static_cast<int>(T_total / dt_) + 1;
+
+  for (int t_step = 0; t_step < N_STEP_ARC; ++t_step){
+    double t = t0 + t_step * dt_;
+
+    double z, vz;
+
+    if (t < t0 + T_down){
+      double tau = (t - t0) / T_down;
+      tau = std::clamp(tau, 0.0, 1.0);
+
+      double h00 =  2*tau*tau*tau - 3*tau*tau + 1;
+      double h10 =    tau*tau*tau - 2*tau*tau + tau;
+      double h01 = -2*tau*tau*tau + 3*tau*tau;
+      double h11 =    tau*tau*tau -   tau*tau;
+
+      double dh00 =  6*tau*tau - 6*tau;
+      double dh10 =  3*tau*tau - 4*tau + 1;
+      double dh01 = -6*tau*tau + 6*tau;
+      double dh11 =  3*tau*tau - 2*tau;
+
+      z  = h00*p0d + h10*T_down*m0d + h01*p1d + h11*T_down*m1d;
+      vz = (dh00*p0d + dh10*T_down*m0d + dh01*p1d + dh11*T_down*m1d) / T_down;
+
+    } else if (t < t0 + T_down + T_arc){
+      double tau = (t - (t0 + T_down)) / T_arc;
+      tau = std::clamp(tau, 0.0, 1.0);
+
+      z  = z_low + 4.0 * h_arc * tau * (1.0 - tau);
+      vz = (4.0 * h_arc * (1.0 - 2.0 * tau)) / T_arc;
+
+    } else {
+      double tau = (t - (t0 + T_down + T_arc)) / T_up;
+      tau = std::clamp(tau, 0.0, 1.0);
+
+      double h00 =  2*tau*tau*tau - 3*tau*tau + 1;
+      double h10 =    tau*tau*tau - 2*tau*tau + tau;
+      double h01 = -2*tau*tau*tau + 3*tau*tau;
+      double h11 =    tau*tau*tau -   tau*tau;
+
+      double dh00 =  6*tau*tau - 6*tau;
+      double dh10 =  3*tau*tau - 4*tau + 1;
+      double dh01 = -6*tau*tau + 6*tau;
+      double dh11 =  3*tau*tau - 2*tau;
+
+      z  = h00*p0u + h10*T_up*m0u + h01*p1u + h11*T_up*m1u;
+      vz = (dh00*p0u + dh10*T_up*m0u + dh01*p1u + dh11*T_up*m1u) / T_up;
+    }
+
+    x_ref.col(current_time_step + t_step)(2)  = z;
+    x_ref.col(current_time_step + t_step)(5)  = vz;
+    x_ref.col(current_time_step + t_step)(13) = 0;   // jump_state: legs stay planted
+  }
+
+  if (log_plan_){
+    std::string path_arc = "/tmp/plan/jump_traj.txt";
+    std::ofstream file_arc(path_arc);
+    file_arc << t_msec << " index " << current_time_step << std::endl;
+    for (int i = 0; i < N_STEP_ARC; ++i) {
+      file_arc << x_ref.col(current_time_step + i).transpose() << std::endl;
+    }
+    file_arc.close();
+  }
+}
+
 
 
 

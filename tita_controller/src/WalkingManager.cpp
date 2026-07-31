@@ -258,6 +258,16 @@ void WalkingManager::update(
     //     walkingPlanner_.jumpRoutine(t_msec_, 0.21, 0.3);
     // }
 
+    // jump with contact
+    // if (std::fabs(t_msec_ - 4000.0) < 0.5){
+    //     walkingPlanner_.jump_contact(t_msec_, 0.05, 0.05, 0.5,0.6, 0.5, 1.0);
+    // }
+
+
+    if (std::fabs(t_msec_ - 4000.0) < 0.5){
+        walkingPlanner_.jumpRoutine(t_msec_, 0.05, 0.05);
+    }
+
 
     // 3-obstacle
     // if (std::fabs(t_msec_ - 1230.0) < 0.5){
@@ -377,44 +387,43 @@ void WalkingManager::update(
         // jump_state = 2 : ground-detachment phase
         // jump_state = 3 : flight phase
         // jump_state = 4 : post-jump phase
-    // int jump_state = walkingPlanner_.get_jump_phase_at_time_ms(t_msec_);
+    int jump_state = walkingPlanner_.get_jump_phase_at_time_ms(t_msec_);    
+    des_configuration_.in_contact = (jump_state == 3) ? false : true;
+   
+    // change WBC params in jump state
+    switch (jump_state) {
 
-    // des_configuration_.in_contact = (jump_state == 3) ? false : true;
-
-    // // change WBC params in jump state
-    // switch (jump_state) {
-
-    //     case 3: {               // flight phase
-    //         auto jump_params = WholeBodyControllerParams::getJumpParams();   
-    //         whole_body_controller_ptr_->params_ = jump_params;
-    //         break;
-    //     }
+        case 3: {               // flight phase
+            auto jump_params = WholeBodyControllerParams::getJumpParams();   
+            whole_body_controller_ptr_->params_ = jump_params;
+            break;
+        }
         
-    //     case 1: {               // pre-jump phase                                        
-    //         auto params = WholeBodyControllerParams::getDefaultParams();  
-    //         whole_body_controller_ptr_->params_ = params;       
-    //         break;
-    //     }  
+        case 1: {               // pre-jump phase                                        
+            auto params = WholeBodyControllerParams::getDefaultParams();  
+            whole_body_controller_ptr_->params_ = params;       
+            break;
+        }  
 
-    //     case 2: {               // ground-detachment phase
-    //         auto params = WholeBodyControllerParams::getDefaultParams(); 
+        case 2: {               // ground-detachment phase
+            auto params = WholeBodyControllerParams::getDefaultParams(); 
 
-    //         // penalize angular momenutum 
-    //         params.weight_angular_momentum = 9.0;
-    //         params.cmm_selection_matrix_x = 1000;       
-    //         params.cmm_selection_matrix_y = 1000;       
-    //         params.cmm_selection_matrix_z = 1e-4;
-    //         whole_body_controller_ptr_->params_ = params;  
-    //         break; 
-    //     }  
+            // penalize angular momenutum 
+            params.weight_angular_momentum = 9.0;
+            params.cmm_selection_matrix_x = 1000;       
+            params.cmm_selection_matrix_y = 1000;       
+            params.cmm_selection_matrix_z = 1e-4;
+            whole_body_controller_ptr_->params_ = params;  
+            break; 
+        }  
 
-    //     case 4: {               // post-jump phase
-    //         auto params = WholeBodyControllerParams::getRobustParams();   
-    //         whole_body_controller_ptr_->params_ = params;
-    //         break;
-    //     }
+        case 4: {               // post-jump phase
+            auto params = WholeBodyControllerParams::getDefaultParams();   
+            whole_body_controller_ptr_->params_ = params;
+            break;
+        }
 
-    // }
+    }
 
 
     auto start_time_wbc = std::chrono::system_clock::now();

@@ -126,7 +126,7 @@ namespace labrob {
             }
 
             prediction(u_k, dt);
-            correction();
+            correction(in_contact);
             return x_k;
         }
 
@@ -220,7 +220,7 @@ namespace labrob {
             P_k = A_k * P_k * A_k.transpose() + V;
         }
 
-        void correction(){
+        void correction(bool in_contact){
 
             const auto& r_wheel_center = robot_data_.oMf[right_leg4_idx_];
             const auto& l_wheel_center = robot_data_.oMf[left_leg4_idx_];
@@ -240,8 +240,11 @@ namespace labrob {
             C_k.block<3,3>(3,0) = -I3;
             C_k.block<3,3>(0,6) = I3;
             C_k.block<3,3>(3,9) = I3;
-            C_k(6,8) = 1.0;
-            C_k(7,11) = 1.0;
+
+            if (in_contact){
+                C_k(6,8) = 1.0;
+                C_k(7,11) = 1.0;
+            }
 
             // Kalman gain
             Eigen::Matrix<double, NX, NZ> K_k = P_k * C_k.transpose() * (C_k * P_k * C_k.transpose() + W).inverse();

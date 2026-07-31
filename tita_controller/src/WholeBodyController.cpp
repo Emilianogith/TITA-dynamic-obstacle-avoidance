@@ -7,9 +7,9 @@ WholeBodyControllerParams WholeBodyControllerParams::getDefaultParams() {
   params.Kp_motion = 250.0;                    // 120.0
   params.Kd_motion = 95.0;                     // 65.0
 
-  params.Kp_torso = 250.0;                     // 120.0
-  params.Kd_torso = 80.0;                      // 65.0
-  params.Ki_torso = 100.0;                     // 65.0
+  params.Kp_torso = 180.0;                     // 120.0
+  params.Kd_torso = 70.0;                      // 65.0
+  params.Ki_torso = 0.0;                     // 65.0
 
   params.Kp_regulation = 0.0;            
   params.Kd_regulation = 0.0;      
@@ -60,15 +60,15 @@ WholeBodyControllerParams WholeBodyControllerParams::getRobustParams() {
 
 WholeBodyControllerParams WholeBodyControllerParams::getJumpParams() {
   auto jump_params = WholeBodyControllerParams::getDefaultParams();
-  jump_params.Kp_motion = 1000.0;
-  jump_params.Kd_motion = 200.0; 
+  jump_params.Kp_motion = 250.0;                              // 1000.0;
+  jump_params.Kd_motion = 95.0;                              // 200.0; 
 
-  jump_params.Kp_torso = 1000.0;
-  jump_params.Kd_torso = 200.0; 
-  jump_params.Ki_torso = 100.0; 
+  jump_params.Kp_torso = 180.0;                              // 1000.0;
+  jump_params.Kd_torso = 70.0;                              // 200.0; 
+  jump_params.Ki_torso = 0.0;                             // 100.0; 
 
-  jump_params.Kp_wheel = 1800.0;   
-  jump_params.Kd_wheel = 100.0;      
+  jump_params.Kp_wheel = 250.0;                              // 1800.0;   
+  jump_params.Kd_wheel = 75.0;                              // 100.0;      
   
   jump_params.weight_angular_momentum = 0.0;   
   return jump_params;

@@ -18,6 +18,7 @@
 #include <Eigen/Core>
 #include <Eigen/Geometry>
 
+
 #include <StateFilter_no_bias.hpp>
 #include <Wheel_KF.hpp>
 #include <RobotOdometry.hpp>             // change for angular velocity odometry
@@ -250,6 +251,26 @@ public:
         RCLCPP_INFO(this->get_logger(),
             "Controller gains loaded from YAML");
 
+
+        // init desired velocities
+        q_dot_des_ = std::vector<double>(8, 0.0);
+        q_des_ = {
+        0.0,   // joint_left_leg_1
+        1.0,   // joint_left_leg_2
+        -2.0,   // joint_left_leg_3
+        0.1,   // joint_left_leg_4
+        0.0,   // joint_right_leg_1
+        1.0,   // joint_right_leg_2
+        -2.0,   // joint_right_leg_3
+        0.1    // joint_right_leg_4
+        };
+
+
+
+        // EMA INITIALIZATION:
+        prev_omega_ = Eigen::Vector3d(0,0,0);
+
+
     }
 
 
@@ -402,12 +423,17 @@ private:
         Eigen::Vector<double, 14> filter_input;
         filter_input.setZero();
         filter_input.segment<3>(0) = robot_sensor_.imu.linear_acceleration;
-        filter_input.segment<3>(3) = robot_sensor_.imu.angular_velocity;
-
-        // Manual calibration: add some offset to IMU measurements to compensate for the bias 
-        filter_input(3) += -0.0017;
-        filter_input(4) += 0.0036;
-        filter_input(5) += 0.000230;
+        // filter_input.segment<3>(3) = robot_sensor_.imu.angular_velocity;
+        
+        // EMA FILTERING:
+        filter_input.segment<3>(3) = alpha_omega_ * robot_sensor_.imu.angular_velocity + (1.0 - alpha_omega_) * prev_omega_;
+        prev_omega_ = filter_input.segment<3>(3);
+        
+                // // Manual calibration: add some offset to IMU measurements to compensate for the bias 
+                // filter_input(3) += -0.0017;
+                // filter_input(4) += 0.0036;
+                // filter_input(5) += 0.000230;
+        
 
         for(pinocchio::JointIndex joint_id = 2; static_cast<int>(joint_id) < robot_model_.njoints; ++joint_id){
             const std::string& name = robot_model_.names[joint_id];                                         // get joint name from Pinocchio
@@ -438,6 +464,10 @@ private:
         
         // --------- Run filter ---------
         bool in_contact = true;
+        if (initialized_walking_manager_)
+        {
+            in_contact = walking_manager_.des_configuration_.in_contact;
+        }
         Eigen::Vector<double,12> filtered_state = state_filter_ptr_->compute_KF_estimate(filter_input, filter_params, dt, in_contact);
 
 
@@ -685,8 +715,36 @@ private:
             }
 
             const auto& js = robot_state_.joint_state[name];      
-            double vel_des = js.vel + a * nominal_dt_;
-            double pos_des = js.pos + js.vel * nominal_dt_ + 0.5 * a * nominal_dt_ * nominal_dt_;
+            // double vel_des = js.vel + a * nominal_dt_;
+            // double pos_des = js.pos + js.vel * nominal_dt_ + 0.5 * a * nominal_dt_ * nominal_dt_;
+
+            
+            // offline trajectory
+            // q_des_[idx] += q_dot_des_[idx] * nominal_dt_ + 0.5 * a * nominal_dt_ * nominal_dt_;
+            q_des_[idx] = js.pos + q_dot_des_[idx] * nominal_dt_ + 0.5 * a * nominal_dt_ * nominal_dt_;
+
+            
+            
+            
+            // if (idx == 3 || idx == 7)           // for wheels
+            // {
+            //     q_dot_des_[idx] = js.vel + a * nominal_dt_;
+            // } else {
+            //     q_dot_des_[idx] = q_dot_des_[idx] + a * nominal_dt_;
+            // }
+
+
+            q_dot_des_[idx] = q_dot_des_[idx] + a * nominal_dt_;
+
+
+            // CLIP operator
+            q_dot_des_[idx] = std::clamp(q_dot_des_[idx], -5.0, 5.0);
+
+
+            double vel_des = q_dot_des_[idx];
+            double pos_des = q_des_[idx];
+
+
 
             // check if computed accelerations respect joint limits
             if (pos_des < q_min[idx] || pos_des > q_max[idx])
@@ -701,6 +759,18 @@ private:
 
             // -------------- fill the message with FF + PD low-level control law ---------------
             effort_msg.data[idx] = u + KP_wbc_gains_[idx] * labrob::angleError(pos_des, js.pos) + KD_wbc_gains_[idx] * (vel_des - js.vel);
+
+
+            if (std::abs(effort_msg.data[idx]) >60.0)
+            {
+                RCLCPP_ERROR(get_logger(), "u over 60");
+                return false;
+            }
+
+
+
+
+
         }
         return true;
     }
@@ -943,6 +1013,15 @@ private:
 
     std::vector<double> KP_wbc_gains_;
     std::vector<double> KD_wbc_gains_;
+
+
+    std::vector<double> q_des_;
+    std::vector<double> q_dot_des_;
+
+
+    // ang vel EMA filtering
+    Eigen::Vector3d prev_omega_;
+    double alpha_omega_= 0.9;
 
 
 };
