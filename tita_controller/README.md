@@ -35,7 +35,7 @@ source install/setup.bash
 The controller is handled through a controller manager.  
 To start it, run the following commands in two separate terminals:
 ```bash
-ros2 run tita_controller controller_node
+ros2 launch tita_controller controller.launch.py
 ros2 run tita_controller controller_manager
 ```
 Once the controller manager is running, use the following commands:
